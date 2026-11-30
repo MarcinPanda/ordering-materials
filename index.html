@@ -104,6 +104,14 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink)}
 #tip{position:fixed;z-index:60;background:#16181d;color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}
 .otab col.cq{width:130px}.oqty{width:70px;text-align:right;padding:6px 8px;background:var(--yfield);border:2px solid var(--yedge);border-radius:8px}
 .dslot{display:inline-block;width:64px;margin-right:6px;text-align:center;vertical-align:middle}.dslot .diff{font-size:inherit;font-variant-numeric:tabular-nums}
+.photorow{display:flex;gap:12px;align-items:center}.phbox{width:120px;height:90px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;text-align:center;padding:4px}
+.phbox img{max-width:100%;max-height:100%;object-fit:contain}.phacts{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.btnlike{display:inline-block;cursor:pointer;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2,transparent);font-weight:600}
+#phtip{position:fixed;z-index:70;background:#fff;border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none}#phtip img{display:block;max-width:280px;max-height:280px;border-radius:6px}
+.bell{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px}.bell .badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.inbox{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;margin-bottom:12px}.ibx{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ibx.new{border-color:var(--y);background:color-mix(in srgb,var(--y) 9%,transparent)}.ibh{display:flex;justify-content:space-between;gap:10px}
+#banner[hidden]{display:none}#banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:65;display:flex;gap:12px;align-items:center;max-width:min(620px,calc(100vw - 24px));padding:12px 14px;border-radius:12px;background:var(--card,#1c1f26);border:2px solid var(--y);box-shadow:0 10px 30px rgba(0,0,0,.45)}#banner>div{flex:1;min-width:0}#banner>div>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field.phfield{grid-column:1/-1}
 
 /* desktop app additions */
 body{font-family:"Segoe UI",Barlow,system-ui,sans-serif}
@@ -152,6 +160,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <div id="app"><div class="empty">Loading…</div></div>
 <div class="dlg" id="dlg" hidden></div>
+<div id="banner" role="status" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
 /* WEB / PHONE VERSION — replaces the local Python server with the shared Firebase database.
@@ -191,6 +200,7 @@ window.__WEB__=true;
   }));
   window.__omSignOut=async()=>{await fbReady;await fb.signOut()};
   window.__omPush=async()=>{await fbReady;await authed;return fb.push};
+  window.__omPhotos=async()=>{await fbReady;await authed;return fb.photos};
 
   /* ---- live updates from other devices ---- */
   let lastRev=null;
@@ -242,7 +252,7 @@ window.__WEB__=true;
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,updateDoc,deleteField,runTransaction,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,runTransaction,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* messaging is loaded only when notifications are used, so the app starts faster */
 const MSG=()=>import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js");
 
@@ -275,6 +285,12 @@ window.__fbResolve({
   get:()=>getDoc(ref),
   tx:fn=>runTransaction(db,fn),
   watch:cb=>onSnapshot(ref,cb,()=>{}),
+  /* item photos: one small JPEG per item in its own document photos/<itemId> (keeps the main data small) */
+  photos:{
+    get:async id=>{const s=await getDoc(doc(db,"photos",id));return s.exists()?s.data().img:null},
+    set:(id,img)=>setDoc(doc(db,"photos",id),{img,at:new Date().toISOString()}),
+    del:id=>deleteDoc(doc(db,"photos",id))
+  },
   push:{
     configured:()=>!!(VAPID_KEY&&!VAPID_KEY.startsWith("__")&&PUSH_URL&&!PUSH_URL.startsWith("__")),
     supported:async()=>{try{const {isSupported}=await MSG();return await isSupported()&&"Notification" in window&&"serviceWorker" in navigator}catch(e){return false}},
@@ -327,7 +343,7 @@ let mode='req', unlocked=false;
 let tab='count';
 let draft=lsGet('draft')||{};
 let basket=lsGet('basket')||[];      // [{id|null,name,art,unit,qty}]
-let note='', sent=null, rq='', reqFor=lsGet('reqFor')||'', ME='';
+let pendingPhoto, note='', sent=null, rq='', reqFor=lsGet('reqFor')||'', ME='';
 let ordFilt='open', sel=new Set();
 let q='', filt='all', sortBy='name', sortDir=1;
 
@@ -337,7 +353,8 @@ function defaults(s){{const NL={zak:'bag',zakken:'bag',doos:'box',dozen:'box',st
 async function load(quiet){
   try{const r=await fetch('/api/data',{cache:'no-store'});const j=await r.json();
     if(!r.ok)throw new Error(j.error||r.status);
-    FILE=j.file;if(j.rev!==REV){S=defaults(j.data);REV=j.rev;if(!quiet||!$('#dlg').hidden===false)safeRender()}
+    FILE=j.file;if(j.rev!==REV){const before=S?new Set((S.requests||[]).map(r=>r.id)):null;S=defaults(j.data);REV=j.rev;
+      if(before&&isOrderer()){const mine=new Set(lsGet('myreqs')||[]);const news=(S.requests||[]).filter(r=>!before.has(r.id)&&!mine.has(r.id));if(news.length)showBanner(news.reverse())}if(!quiet||!$('#dlg').hidden===false)safeRender()}
     loadErr='';
   }catch(e){loadErr='Cannot reach the data file: '+e.message;if(!quiet)render()}
 }
@@ -365,7 +382,16 @@ function calc(it,s=stockOf(it)){
 }
 const waitText=i=>i.wait&&i.wait.n>0?i.wait.n+' '+(i.wait.u==='w'?(i.wait.n==1?'week':'weeks'):(i.wait.n==1?'day':'days')):'';
 const waitIcon=i=>{const w=waitText(i);return w?`<span class="wait" tabindex="0" role="img" aria-label="Waiting time ${w}" data-tip="Waiting time for this item: ${w}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>`:''};
-const pname=i=>/^https:\/\//.test(i.link||'')?`<a href="${esc(i.link)}" target="_blank" rel="noopener" class="nm plink" data-url="${esc(i.link)}" title="Open product page">${esc(i.name)}</a>`:`<span class="nm">${esc(i.name)}</span>`;
+/* ---------- item photos (web app only) ---------- */
+const PHOTOS=!!window.__omPhotos, photoCache=new Map();
+const ph=i=>PHOTOS&&i&&i.photo?` data-photo="${i.id}"`:'';
+async function getPhoto(id){if(photoCache.has(id))return photoCache.get(id);const img=await (await window.__omPhotos()).get(id);photoCache.set(id,img);return img}
+/* shrink a picture on the device before upload (max 800 px, JPEG) so it stays small and fast */
+function shrinkPhoto(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>300000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};
+  im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('This file is not a picture the browser can read'))};im.src=url})}
+const pname=i=>/^https:\/\//.test(i.link||'')?`<a href="${esc(i.link)}" target="_blank" rel="noopener" class="nm plink" data-url="${esc(i.link)}"${ph(i)}>${esc(i.name)}</a>`:`<span class="nm"${ph(i)}>${esc(i.name)}</span>`;
 const tag=c=>`<span class="tag t-${c.k}">${c.t}</span>`;
 const recipient=()=>{const st=S.settings;return st.deputyOn&&EMAIL.test(st.deputy)?st.deputy:st.recipient};
 
@@ -397,6 +423,24 @@ async function fillPush(){
     ?`<p style="margin-top:0">✓ This device gets a notification for every <b>new request</b>.</p><div class="sendrow"><button data-act="pushtest">Send test notification</button><button data-act="pushoff">Turn off</button></div>`
     :`<p class="small" style="margin-top:0">Get a notification on this device when someone submits a new request — also when the app is closed. Turn it on for the person who orders (and the deputy).</p><button class="pri" data-act="pushon">Turn on notifications</button>${Notification.permission==='denied'?'<p class="small" style="color:var(--red)">Notifications are blocked for this site in the browser/phone settings. Allow them there first.</p>':''}`;
 }
+/* ---------- in-app notifications (bell + banner) for devices that order ---------- */
+const isOrderer=()=>unlocked||!!lsGet('orderer');
+if(lsGet('seenAt')==null)lsSet('seenAt',new Date().toISOString());
+const inbox=()=>{const mine=new Set(lsGet('myreqs')||[]);return(S&&S.requests||[]).filter(r=>!mine.has(r.id)).sort((a,b)=>a.at<b.at?1:-1).slice(0,30)};
+const unread=()=>{const seen=lsGet('seenAt')||'';return inbox().filter(r=>r.at>seen).length};
+const reqText=r=>{const n=(r.lines||[]).map(l=>l.name.replace(/\s*\(.*\)$/,''));return n.slice(0,4).join(', ')+(n.length>4?' +'+(n.length-4)+' more':'')};
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString('en-GB')};
+function bellBtn(){if(!isOrderer())return'';const n=unread();return`<button class="bell" data-act="bell" aria-label="Notifications${n?' ('+n+' new)':''}" title="Notifications"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${n?`<span class="badge">${n>9?'9+':n}</span>`:''}</button>`}
+function setBadge(){try{if(!('setAppBadge' in navigator)||!isOrderer())return;const n=unread();n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(e){}}
+function bellDlg(){const seen=lsGet('seenAt')||'',list=inbox();
+  $('#dlg').innerHTML=`<div class="card wide"><h2>Notifications</h2>${list.length?`<div class="inbox">${list.map(r=>{const st=(r.lines||[]).map(stOf);const done=st.every(x=>x==='received'),ord=st.some(x=>x==='ordered');
+    return`<div class="ibx ${r.at>seen?'new':''}"><div class="ibh"><b>New request · ${esc(r.for||'—')}</b><span class="art">${ago(r.at)}</span></div><div>${esc(reqText(r))}</div>${r.note?`<div class="art">Note: ${esc(r.note)}</div>`:''}<div class="art">${done?'All received':ord?'Partly ordered':'Waiting to be ordered'}${r.by?' · from '+esc(r.by):''}</div></div>`}).join('')}</div>`:'<p class="art">No requests yet.</p>'}
+  <div class="acts"><button data-act="close">Close</button><button class="pri" data-act="goorders">Open Orders</button></div></div>`;
+  $('#dlg').hidden=false;lsSet('seenAt',new Date().toISOString());setBadge();const b=$('.bell');if(b)b.outerHTML=bellBtn()}
+let bannerT=null;
+function showBanner(news){const el=$('#banner');if(!el)return;const r=news[0];
+  el.innerHTML=`<div><b>${news.length>1?news.length+' new requests':'New request · '+esc(r.for||'—')}</b><div>${esc(news.length>1?news.map(x=>x.for||'—').join(', '):reqText(r))}</div></div><button data-act="goorders" class="pri sm">Open Orders</button><button data-act="banx" class="sm" aria-label="Close">✕</button>`;
+  el.hidden=false;clearTimeout(bannerT);bannerT=setTimeout(()=>{el.hidden=true},12000)}
 function notifyNewRequest(req){
   if(!window.__omPush)return Promise.resolve();
   const names=req.lines.map(l=>l.name.replace(/\s*\(.*\)$/,''));
@@ -408,11 +452,12 @@ function draw(){
   $('#app').innerHTML=`${loadErr?`<div class="err">${esc(loadErr)}</div>`:''}
   <div class="top"><div class="row"><div><h1 class="brand"><img src="data:image/png;base64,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" alt="" width="52" height="52">Ordering Materials</h1><small>${mag?esc('Data file: '+FILE):'Shipping office'}</small></div>
    ${mag?`<div class="kpis" id="kpis">${kpis()}</div>`:''}
-   <div class="modes"><button data-mode="req" aria-pressed="${mode==='req'}">Request supplies</button><button data-mode="mag" aria-pressed="${mode==='mag'}">Stock${unlocked?'':' (PIN)'}</button>${unlocked?'<button data-act="lock">Lock</button>':''}</div></div>
+   <div class="modes">${bellBtn()}<button data-mode="req" aria-pressed="${mode==='req'}">Request supplies</button><button data-mode="mag" aria-pressed="${mode==='mag'}">Stock${unlocked?'':' (PIN)'}</button>${unlocked?'<button data-act="lock">Lock</button>':''}</div></div>
    ${mag?`<div class="tabs" role="tablist">${[['count','Stock count'],['orders','Orders'+(openLines()?' ('+openLines()+')':'')],['hist','History'],['set','Settings']].map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${t}</button>`).join('')}</div>`:'<div style="height:18px"></div>'}</div>
   <main>${mag?(tab==='count'?vCount():tab==='orders'?vOrders():tab==='hist'?vHist():vSet()):vReq()}</main>
   <div class="save" id="savebar" ${mag&&dirty?'':'hidden'}>${saveBar()}</div>`;
   if(mag&&tab==='set')fillPush();
+  setBadge();
 }
 
 /* ---------- staff mode: request ---------- */
@@ -429,7 +474,7 @@ function vReq(){
     ${EMAIL.test(to||'')?`<div class="to">Message goes to: <b>${esc(to)}</b>${st.deputyOn&&EMAIL.test(st.deputy)?' (deputy)':''}</div>`:'<div class="alert">No order contact has been set. Ask the stock manager to complete the settings.</div>'}
     <div class="sendrow"><button class="${st.channel!=='mail'?'pri':''}" data-act="send" data-via="teams" ${basket.length&&reqFor&&EMAIL.test(to||'')?'':'disabled'}>Send via Teams</button><button class="${st.channel==='mail'?'pri':''}" data-act="send" data-via="mail" ${basket.length&&reqFor&&EMAIL.test(to||'')?'':'disabled'}>Send by email</button></div>`;
   return `<div class="req"><section><div class="bar"><input type="search" id="rq" placeholder="Search items: name, number, location" value="${esc(rq)}" aria-label="Search items"></div>
-   <div class="list">${rows.map(i=>`<div class="li ${inB.has(i.id)?'in':''}"><div><div class="nm">${esc(i.name)}</div><div class="art">${esc(i.art)}${i.loc?' · '+esc(i.loc):''}</div>${reqBadges(i.id)}</div><button class="sm" data-add="${i.id}" ${inB.has(i.id)?'disabled':''}>${inB.has(i.id)?'Added':'Add'}</button></div>`).join('')||'<div class="empty">Not found — add it as an unlisted item below.</div>'}</div>
+   <div class="list">${rows.map(i=>`<div class="li ${inB.has(i.id)?'in':''}"><div><div class="nm"><span${ph(i)}>${esc(i.name)}</span></div><div class="art">${esc(i.art)}${i.loc?' · '+esc(i.loc):''}</div>${reqBadges(i.id)}</div><button class="sm" data-add="${i.id}" ${inB.has(i.id)?'disabled':''}>${inB.has(i.id)?'Added':'Add'}</button></div>`).join('')||'<div class="empty">Not found — add it as an unlisted item below.</div>'}</div>
    <div class="bar" style="margin-top:12px"><input id="other" placeholder="Not on the list? Type the name" aria-label="Unlisted item" style="flex:1 1 220px"><button data-act="addother">Add unlisted item</button></div></section>
    <aside class="basket" id="basket">${right}</aside><section class="recent">${recentReqs()}</section></div>
    ${basket.length&&!sent?`<a href="#basket" class="tobasket" data-act="gobasket">To order (${basket.length}) ↓</a>`:''}`;
@@ -460,6 +505,7 @@ async function send(via,o={}){
     const items=Object.fromEntries(S.items.map(i=>[i.id,i]));
     const req={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:new Date().toISOString(),by:ME,for:reqFor,note:note.trim(),
       lines:basket.map(b=>{const it=items[b.id]||{};return{item:b.id,name:b.name,art:b.art||'',unit:b.unit||'',supplier:it.supplier||'',link:it.link||'',status:'requested'}})};
+    lsSet('myreqs',[...(lsGet('myreqs')||[]),req.id].slice(-50));
     const ok=await mutate(s=>{s.requests=[...(s.requests||[]),req]},null);
     if(!ok){toast('Could not save the request in the app — check the network drive.',6000);return}
     /* wait (max 4 s) so opening Outlook/Teams cannot cut off the notification call */
@@ -493,7 +539,7 @@ function vOrders(){
   const IT=Object.fromEntries(S.items.map(i=>[i.id,i]));
   const qtyCell=l=>{const it=IT[l.item]||{},st=stOf(l),u=esc(l.unit||it.unit||''),v=l.qty!=null?l.qty:(it.ordQty!=null?it.ordQty:'');
     return st==='requested'?`<input class="oqty" inputmode="decimal" data-qkey="${esc(l.key)}" value="${esc(fmt(v))}" placeholder="qty" aria-label="Quantity to order ${esc(l.name)}"> <span class="art">${u}</span>`:(l.qty!=null?`${fmt(l.qty)} <span class="art">${u}</span>`:'<span class="art">—</span>')};
-  const lnk=l=>(IT[l.item]?waitIcon(IT[l.item]):'')+(/^https:\/\//.test(l.link||'')?`<a href="${esc(l.link)}" target="_blank" rel="noopener" class="nm plink" data-url="${esc(l.link)}" title="Open product page">${esc(l.name)}</a>`:`<span class="nm">${esc(l.name)}</span>`);
+  const lnk=l=>(IT[l.item]?waitIcon(IT[l.item]):'')+(/^https:\/\//.test(l.link||'')?`<a href="${esc(l.link)}" target="_blank" rel="noopener" class="nm plink" data-url="${esc(l.link)}"${ph(IT[l.item])}>${esc(l.name)}</a>`:`<span class="nm"${ph(IT[l.item])}>${esc(l.name)}</span>`);
   const stCell=l=>{const st=stOf(l),d=st==='ordered'?l.orderedAt:st==='received'?l.receivedAt:null;return `<span class="tag ${ST[st].c}">${ST[st].t}${d?' '+fdate(d):''}</span>${st!=='requested'?` <button class="sm ghost" data-undo="${esc(l.key)}" title="Back to ${st==='received'?'Ordered':'Requested'}">Undo</button>`:''}`};
   return `<div class="bar"><select id="ordfilt" aria-label="Show">${[['open','Active (requested + ordered)'],['requested','Requested only'],['ordered','Ordered — waiting for delivery'],['received','Received'],['all','All']].map(([k,t])=>`<option value="${k}" ${ordFilt===k?'selected':''}>${t}</option>`).join('')}</select>
    <button class="pri" data-act="markord" ${nR?'':'disabled'}>Mark as ordered${nR?' ('+nR+')':''}</button>
@@ -558,7 +604,7 @@ function vSet(){const st=S.settings;
    <button data-act="testmsg">Send test message</button></section>
   <section class="sup" style="padding:16px"><h2>Data backup</h2><p class="small" style="margin-top:0">A copy of all items, stock levels, history and settings in one file.</p>
    <div class="sendrow"><button data-act="backup">Download backup</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
-  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 30 Nov 2026, 09:23</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
+  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 30 Nov 2026, 21:56</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
   <section class="sup" style="padding:16px"><h2>Stock PIN</h2><button data-act="setpin">Change PIN</button><p class="small">The PIN prevents accidental stock changes — it is not full security.</p></section>
   </div><p class="small" style="margin-top:12px">Settings are saved automatically as soon as you change them.</p>`}
 
@@ -569,18 +615,27 @@ function openEdit(id){
   const units=[...new Set(['pcs','box','pallet','roll','pack','bag',...S.items.map(i=>(i.unit||'').trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'en'));
   const unitField=v=>`<select id="f-unit"><option value="" ${v?'':'selected'}>— choose —</option>${units.map(u=>`<option ${u===v?'selected':''}>${esc(u)}</option>`).join('')}<option value="__other">Other…</option></select><input id="f-unit-other" placeholder="Type a new unit" style="margin-top:8px" hidden>`;
   $('#dlg').innerHTML=`<form class="card wide" id="ef"><h2>${id?'Edit item':'New item'}</h2><div class="grid">${F.map(([k,t,n])=>`<div class="field"><label for="f-${k}">${t}</label>${k==='unit'?unitField(it.unit||''):`<input id="f-${k}" ${n?'inputmode="decimal"':''} value="${esc(n?fmt(it[k]):it[k])}" ${k==='name'?'required':''}>`}</div>`).join('')}
+  ${PHOTOS?`<div class="field phfield"><label>Photo (optional — shown when you rest the mouse on the item name for 3 s)</label><div class="photorow"><div id="f-ph" class="phbox">${it.photo?'<span class="art">Loading…</span>':'<span class="art">No photo</span>'}</div><div class="phacts"><button type="button" data-act="phpick">${it.photo?'Replace photo':'Add photo'}</button><input id="f-phfile" type="file" accept="image/*" hidden><button type="button" data-act="phdel" ${it.photo?'':'hidden'}>Remove photo</button></div></div></div>`:''}
   <div class="field"><label for="f-oq">Usual order quantity (optional — filled in automatically in Orders)</label><div style="display:flex;gap:8px;align-items:center"><input id="f-oq" inputmode="decimal" style="flex:1" placeholder="e.g. 10" value="${it.ordQty!=null?esc(fmt(it.ordQty)):''}"><span class="art" id="f-oq-u">${esc(it.unit||'')}</span></div></div>
   <div class="field"><label for="f-wn">Waiting time after ordering (optional — only for slow items)</label><div style="display:flex;gap:8px"><input id="f-wn" inputmode="numeric" style="flex:1" placeholder="e.g. 3" value="${it.wait&&it.wait.n?it.wait.n:''}"><select id="f-wu" style="width:auto;flex:1"><option value="d" ${it.wait&&it.wait.u==='w'?'':'selected'}>days</option><option value="w" ${it.wait&&it.wait.u==='w'?'selected':''}>weeks</option></select></div></div></div>
   <div class="acts">${id?`<button type="button" class="del ghost" data-act="del" data-id="${id}">Delete item</button>`:''}<button type="button" data-act="close">Cancel</button><button class="pri" type="submit">Save</button></div></form>`;
   $('#dlg').hidden=false;$('#f-name').focus();
+  pendingPhoto=undefined;
+  if(PHOTOS){
+    if(it.photo)getPhoto(id).then(img=>{const b=$('#f-ph');if(b&&pendingPhoto===undefined)b.innerHTML=img?`<img src="${img}" alt="">`:'<span class="art">No photo</span>'}).catch(()=>{});
+    $('#f-phfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingPhoto=await shrinkPhoto(f);$('#f-ph').innerHTML=`<img src="${pendingPhoto}" alt="">`;$('[data-act=phdel]').hidden=false}catch(er){toast(er.message,5000)}e.target.value=''};
+  }
   $('#f-unit').onchange=e=>{const o=$('#f-unit-other');o.hidden=e.target.value!=='__other';if(!o.hidden)o.focus()};
-  $('#ef').onsubmit=e=>{e.preventDefault();const o={};
+  $('#ef').onsubmit=async e=>{e.preventDefault();const o={};
     for(const[k,t,n]of F){let v=$('#f-'+k).value.trim();if(k==='unit'&&v==='__other'){v=$('#f-unit-other').value.trim();if(!v){toast('Type the new unit');$('#f-unit-other').focus();return}}if(n){const x=num(v);if(isNaN(x)){toast('Invalid number in field: '+t);return}o[k]=x}else o[k]=v}
     const wn=$('#f-wn').value.trim();if(wn&&!/^\d{1,3}$/.test(wn)){toast('Waiting time: enter a whole number');$('#f-wn').focus();return}
     o.wait=wn&&+wn>0?{n:+wn,u:$('#f-wu').value}:null;
     const oq=$('#f-oq').value.trim(),oqn=oq===''?null:num(oq);if(oq!==''&&(isNaN(oqn)||oqn<=0)){toast('Usual order quantity: enter a number');$('#f-oq').focus();return}o.ordQty=oqn;
     const nid=id||'i'+Date.now().toString(36);closeDlg();
-    mutate(s=>{const cur=s.items.find(x=>x.id===nid);const base=cur||{id:nid,counted:null};const m={...base,...o};if(!m.wait)delete m.wait;if(m.ordQty==null)delete m.ordQty;if(o.stock!=null&&(!cur||o.stock!==cur.stock))m.counted=today();s.items=cur?s.items.map(x=>x.id===nid?m:x):[...s.items,m]},'Item saved')};
+    if(pendingPhoto!==undefined){const img=pendingPhoto;pendingPhoto=undefined;
+      try{const P=await window.__omPhotos();if(img){await P.set(nid,img);photoCache.set(nid,img);o.photo=Date.now()}else{await P.del(nid);photoCache.delete(nid);o.photo=null}}
+      catch(er){toast('Could not save the photo: '+(er.message||er),6000)}}
+    mutate(s=>{const cur=s.items.find(x=>x.id===nid);const base=cur||{id:nid,counted:null};const m={...base,...o};if(!m.wait)delete m.wait;if(!m.photo)delete m.photo;if(m.ordQty==null)delete m.ordQty;if(o.stock!=null&&(!cur||o.stock!==cur.stock))m.counted=today();s.items=cur?s.items.map(x=>x.id===nid?m:x):[...s.items,m]},'Item saved')};
 }
 function closeDlg(){$('#dlg').hidden=true;$('#dlg').innerHTML=''}
 function confirmDel(id){const it=S.items.find(x=>x.id===id);
@@ -594,8 +649,8 @@ function pinDlg(setNew){
   $('#dlg').hidden=false;$('#p1').focus();
   $('#pf').onsubmit=async e=>{e.preventDefault();const p=$('#p1').value.trim();
     if(setNew){if(!/^\d{4,}$/.test(p)){toast('PIN: at least 4 digits');return}if(p!==$('#p2').value.trim()){toast('PINs do not match');return}
-      const h=await sha(p);closeDlg();if(await mutate(s=>{s.settings.pinHash=h},'PIN saved')){unlocked=true;mode='mag';render()}}
-    else{if(await sha(p)===S.settings.pinHash){closeDlg();unlocked=true;mode='mag';render()}else{toast('Wrong PIN');$('#p1').value='';$('#p1').focus()}}};
+      const h=await sha(p);closeDlg();if(await mutate(s=>{s.settings.pinHash=h},'PIN saved')){unlocked=true;lsSet('orderer',1);mode='mag';render()}}
+    else{if(await sha(p)===S.settings.pinHash){closeDlg();unlocked=true;lsSet('orderer',1);mode='mag';render()}else{toast('Wrong PIN');$('#p1').value='';$('#p1').focus()}}};
 }
 
 /* ---------- actions ---------- */
@@ -633,6 +688,15 @@ function askDlg(title,text,okLabel,act){
   $('#dlg').hidden=false}
 function addToBasket(it){basket.push(it);lsSet('basket',basket);sent=null;render()}
 
+const phEl=document.createElement('div');phEl.id='phtip';phEl.hidden=true;document.body.appendChild(phEl);
+let phTimer=null,phOn=null,phX=0,phY=0;
+const phPlace=()=>{const w=phEl.offsetWidth,h=phEl.offsetHeight;let x=phX+18,y=phY+18;if(x+w>innerWidth-8)x=phX-w-18;if(y+h>innerHeight-8)y=Math.max(8,innerHeight-h-8);phEl.style.left=Math.max(8,x)+'px';phEl.style.top=y+'px'};
+const phHide=()=>{clearTimeout(phTimer);phTimer=null;phOn=null;phEl.hidden=true};
+document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-photo]');if(!t){if(phOn)phHide();return}
+  if(t===phOn)return;phHide();phOn=t;const id=t.dataset.photo;getPhoto(id).catch(()=>null);   /* start loading early */
+  phTimer=setTimeout(async()=>{const img=await getPhoto(id).catch(()=>null);if(phOn!==t||!img)return;phEl.innerHTML=`<img src="${img}" alt="">`;phEl.hidden=false;const im=phEl.firstChild;if(im.complete)phPlace();else im.onload=phPlace},3000)});
+document.addEventListener('mousemove',e=>{phX=e.clientX;phY=e.clientY;if(!phEl.hidden)phPlace()});
+['scroll','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(phOn)phHide()},true));
 const tipEl=document.createElement('div');tipEl.id='tip';tipEl.hidden=true;document.body.appendChild(tipEl);
 const showTip=(el,x,y)=>{tipEl.textContent=el.dataset.tip;tipEl.hidden=false;const w=tipEl.offsetWidth;tipEl.style.left=Math.min(x+14,innerWidth-w-8)+'px';tipEl.style.top=(y+16)+'px'};
 document.addEventListener('mousemove',e=>{const w=e.target.closest&&e.target.closest('.wait');if(w)showTip(w,e.clientX,e.clientY);else tipEl.hidden=true});
@@ -657,7 +721,9 @@ document.addEventListener('click',e=>{
   else if(a==='close')closeDlg();
   else if(a==='lock'){unlocked=false;mode='req';render()}
   else if(a==='del')confirmDel(t.dataset.id);
-  else if(a==='delok'){const id=t.dataset.id;closeDlg();delete draft[id];lsSet('draft',draft);mutate(s=>{s.items=s.items.filter(x=>x.id!==id)},'Item deleted')}
+  else if(a==='phpick'){$('#f-phfile').click()}
+  else if(a==='phdel'){pendingPhoto=null;$('#f-ph').innerHTML='<span class="art">Photo will be removed when you save</span>';t.hidden=true}
+  else if(a==='delok'){const id=t.dataset.id;if(PHOTOS&&(S.items.find(x=>x.id===id)||{}).photo)window.__omPhotos().then(P=>P.del(id)).catch(()=>{});closeDlg();delete draft[id];lsSet('draft',draft);mutate(s=>{s.items=s.items.filter(x=>x.id!==id)},'Item deleted')}
   else if(a==='discard'){draft={};lsSet('draft',null);render()}
   else if(a==='commit')commit();
   else if(a==='markord'||a==='markrec'){const from=a==='markord'?'requested':'ordered',to=a==='markord'?'ordered':'received',ks=orderLines().filter(l=>sel.has(l.key)&&stOf(l)===from).map(l=>l.key),now=new Date().toISOString();
@@ -674,6 +740,9 @@ document.addEventListener('click',e=>{
   else if(a==='clearhistok'){closeDlg();mutate(s=>{s.history=[]},'History cleared').then(ok=>ok&&render())}
   else if(a==='clearrecent')askDlg('Clear recent requests?','The list of recent requests will be emptied for everyone. Orders that are still open stay in the Orders tab and keep their badges.','Clear list','clearrecentok');
   else if(a==='clearrecentok'){closeDlg();mutate(s=>{s.settings.recentFrom=new Date().toISOString()},'Recent requests cleared').then(ok=>ok&&render())}
+  else if(a==='bell')bellDlg();
+  else if(a==='banx'){$('#banner').hidden=true}
+  else if(a==='goorders'){$('#banner').hidden=true;closeDlg();if(unlocked){mode='mag';tab='orders';render()}else{tab='orders';$('[data-mode=mag]').click()}}
   else if(a==='sortdir'){sortDir=-sortDir;render()}
   else if(a==='restoreok'){const b=restoreDlg.data;closeDlg();mutate(s=>{const keep=s.settings||{};for(const k of Object.keys(s))delete s[k];Object.assign(s,defaults(clone(b)));/* settings the file leaves empty (PIN, contacts) keep their current values */const bs=b.settings||{};for(const[k,v]of Object.entries(keep))if(!(k in bs)||bs[k]===''||bs[k]==null)s.settings[k]=v},'Data restored').then(ok=>{if(ok){draft={};lsSet('draft',null);render()}})}
   else if(a==='addother'){const v=$('#other').value.trim();if(!v){$('#other').focus();return}addToBasket({id:null,name:v,art:'',unit:'',qty:''})}

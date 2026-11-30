@@ -1,5 +1,5 @@
 /* Ordering Materials service worker: app shell available offline; always tries the network first so updates arrive on next start. */
-const C='om-shell-v4';
+const C='om-shell-v5';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -16,6 +16,7 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{}}catch(_){}
   const m=d.data||d;
+  try{self.navigator.setAppBadge&&self.navigator.setAppBadge()}catch(_){}
   e.waitUntil(self.registration.showNotification(m.title||'Ordering Materials',{body:m.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:m.tag||'om',renotify:true,data:{link:m.link||'./'}}));
 });
 self.addEventListener('notificationclick',e=>{
