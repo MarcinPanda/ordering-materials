@@ -114,6 +114,45 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink)}
 .field.phfield{grid-column:1/-1}
 td.nw{white-space:nowrap}
 
+.mob,.show-m{display:none}
+@media(max-width:700px){
+ .hide-m{display:none!important}.show-m{display:inline-flex}.mob{display:inline}
+ .top{padding:10px 12px 0}.top small{display:none}
+ .top .row{gap:8px;align-items:center}
+ .top .row>div:first-child{flex:1 1 100%;order:1}
+ h1{font-size:22px}.brand{gap:8px}.brand img{width:30px;height:30px}
+ .modes{order:2;flex:1 1 100%;flex-wrap:nowrap;gap:6px}
+ .modes button{padding:7px 10px;font-size:14px;min-height:38px}
+ .modes button[data-mode]{flex:1}
+ .kpis{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .kpi{min-width:0;padding:6px 4px;text-align:center}.kpi b{font-size:20px}.kpi span{font-size:11px;white-space:nowrap}
+ .tabs{margin-top:10px;gap:0}.tabs button{padding:8px 10px;font-size:14px}
+ main{padding:12px 10px 120px}
+ .bar{gap:6px}.bar input[type=search]{flex:1 1 100%;min-width:0}.bar select{flex:1}.bar button{flex:none}
+ .ctab thead{display:none}
+ .ctab tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm st" "pv ph" "dt ed";gap:6px 10px;align-items:center;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--zone)}
+ .ctab td{padding:0!important;border:0;text-align:start}.ctab td::before{display:none}
+ .ctab td.first{grid-area:nm}.ctab .c-st{grid-area:st;justify-self:end;align-self:start}
+ .ctab .c-prev{grid-area:pv;color:var(--mut);font-size:13px}.ctab .c-prev::before{display:inline!important;content:"Previous ";float:none;width:auto;margin:0}
+ .ctab .c-phys{grid-area:ph;justify-self:end;white-space:nowrap}
+ .ctab .c-date{grid-area:dt;color:var(--mut);font-size:13px}.ctab .c-date::before{display:inline!important;content:"Counted ";float:none;width:auto;margin:0}
+ .ctab .c-edit{grid-area:ed;justify-self:end}
+ .ctab .c-loc,.ctab .c-who,.ctab .c-unit{display:none!important}
+ .ctab tr.chg{background:light-dark(#fffbe8,#221e0d);border-color:var(--yedge)}.ctab tr.chg td{background:transparent!important}
+ .modes button[data-mode]{white-space:nowrap;font-size:13px;padding:7px 8px}
+ .modes button{font-size:13px!important;height:38px;padding:0 10px!important}
+ #ordfilt{flex:1 1 100%}
+ .otab{min-width:0!important;table-layout:auto}.otab colgroup,.otab thead{display:none}
+ .otab tbody tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"ck nm st" "ck qt fr" "ck rq rq";gap:6px 10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+ .otab td{padding:0!important;border:0!important}
+ .otab .o-ck{grid-area:ck;align-self:start}.otab .o-nm{grid-area:nm}.otab .o-st{grid-area:st;justify-self:end;align-self:start;text-align:end}
+ .otab .o-nr{display:none}.otab .o-qt{grid-area:qt}.otab .o-fr{grid-area:fr;justify-self:end}
+ .otab .o-rq{grid-area:rq;color:var(--mut);font-size:13px;display:flex;gap:6px;flex-wrap:wrap}.otab .o-rq::before{content:"Requested"}
+ .otab .o-rq .art{font-size:13px}.otab .o-rq .art::before{content:"· "}
+ .sup header{flex-wrap:wrap}
+ .ctab .cnt{width:84px}.ctab .dslot{width:auto;min-width:36px}
+}
+
 /* desktop app additions */
 body{font-family:"Segoe UI",Barlow,system-ui,sans-serif}
 h1,h2,.big,.kpi b,.sup header b{font-family:"Segoe UI Semibold","Segoe UI",sans-serif;letter-spacing:-.01em}
@@ -545,14 +584,14 @@ function vOrders(){
   return `<div class="bar"><select id="ordfilt" aria-label="Show">${[['open','Active (requested + ordered)'],['requested','Requested only'],['ordered','Ordered — waiting for delivery'],['received','Received'],['all','All']].map(([k,t])=>`<option value="${k}" ${ordFilt===k?'selected':''}>${t}</option>`).join('')}</select>
    <button class="pri" data-act="markord" ${nR?'':'disabled'}>Mark as ordered${nR?' ('+nR+')':''}</button>
    <button class="pri" data-act="markrec" ${nO?'':'disabled'}>Mark as received${nO?' ('+nO+')':''}</button></div>
-  <p class="note" style="margin-top:-4px">Grouped by supplier, so you can order everything from one shop in one go. Enter the quantity, click the item name to open its shop page and put that amount in the basket; when the whole order is placed, select the items and click “Mark as ordered”. Received items leave this list (see “Received”).</p>
+  <p class="note hide-m" style="margin-top:-4px">Grouped by supplier, so you can order everything from one shop in one go. Enter the quantity, click the item name to open its shop page and put that amount in the basket; when the whole order is placed, select the items and click “Mark as ordered”. Received items leave this list (see “Received”).</p>
   ${groups.length?groups.map(g=>{const rows=by[g].sort((a,b)=>a.name.localeCompare(b.name,'en')||a.at.localeCompare(b.at)),selKeys=rows.filter(l=>stOf(l)!=='received').map(l=>l.key),shop=g===NL?'':shopOf(g);
    return `<section class="sup"><header><b>${esc(g)}</b><span style="display:flex;gap:12px;align-items:center">${shop?`<a href="${esc(shop)}" target="_blank" rel="noopener" data-url="${esc(shop)}">Shop ↗</a>`:''}${selKeys.length?`<button class="sm" data-selsup="${esc(g)}">${selKeys.every(k=>sel.has(k))?'Unselect all':'Select all'}</button>`:''}</span></header>
    <div class="scroll"><table class="otab"><colgroup><col class="c0"><col><col class="c2"><col class="cq"><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr><th></th><th>Material</th><th>Number</th><th>Qty to order</th><th>For</th><th>Requested</th><th>Status</th></tr></thead><tbody>
-   ${rows.map(l=>`<tr class="${sel.has(l.key)?'chg':''}"><td>${stOf(l)!=='received'?`<input type="checkbox" class="ck" data-sel="${esc(l.key)}" ${sel.has(l.key)?'checked':''} aria-label="Select ${esc(l.name)}">`:''}</td>
-    <td><div class="nmrow">${lnk(l)}</div>${l.note?`<div class="art">Note: ${esc(l.note)}</div>`:''}</td><td>${esc(l.art)}</td><td>${qtyCell(l)}</td>
-    <td><span class="tag t-data">${esc(l.for||'—')}</span></td><td>${fdate(l.at)}${l.by?`<div class="art">${esc(l.by)}</div>`:''}</td>
-    <td>${stCell(l)}</td></tr>`).join('')}
+   ${rows.map(l=>`<tr class="${sel.has(l.key)?'chg':''}"><td class="o-ck">${stOf(l)!=='received'?`<input type="checkbox" class="ck" data-sel="${esc(l.key)}" ${sel.has(l.key)?'checked':''} aria-label="Select ${esc(l.name)}">`:''}</td>
+    <td class="o-nm"><div class="nmrow">${lnk(l)}</div><div class="art mob">${esc(l.art)}</div>${l.note?`<div class="art">Note: ${esc(l.note)}</div>`:''}</td><td class="o-nr">${esc(l.art)}</td><td class="o-qt">${qtyCell(l)}</td>
+    <td class="o-fr"><span class="tag t-data">${esc(l.for||'—')}</span></td><td class="o-rq">${fdate(l.at)}${l.by?`<div class="art">${esc(l.by)}</div>`:''}</td>
+    <td class="o-st">${stCell(l)}</td></tr>`).join('')}
    </tbody></table></div></section>`}).join(''):`<div class="empty">${ordFilt==='open'?'Nothing is waiting — no open requests or deliveries.':'Nothing here.'}</div>`}`;
 }
 function setLines(keys,fn,msg){const ks=new Set(keys);return mutate(s=>{for(const r of s.requests||[])(r.lines||[]).forEach((l,ix)=>{if(ks.has(r.id+':'+ix))fn(l)})},msg)}
@@ -570,13 +609,13 @@ function vCount(){
   const th=(k,t,cls='')=>`<th class="sortable ${cls}" data-sort="${k}" title="Sort">${t}${sortBy===k?(sortDir>0?' ▲':' ▼'):''}</th>`;
   return `<div class="bar"><input type="search" id="q" placeholder="Search: name, number, location, supplier, counted by" value="${esc(q)}" aria-label="Search">
   <select id="filt" aria-label="Filter">${[['all','All statuses'],['todo','To count'],['ok','In stock'],['order','Out of stock'],['edited','Entered now']].map(([k,t])=>`<option value="${k}" ${filt===k?'selected':''}>${t}</option>`).join('')}</select>
-  <button data-act="new">+ New item</button><button data-act="export">Export CSV</button></div>
-  <p class="note">Enter the counted stock in the yellow field; Enter moves to the next one. If the stock is unchanged, enter it anyway — the item will be marked as counted today.</p>
-  ${rows.length?`<table class="stack"><thead><tr>${th('name','Material')}${th('loc','Location')}${th('who','Counted by')}${th('prev','Previous stock','n')}${th('phys','Physical stock','n')}${th('unit','Unit')}${th('status','Status')}${th('counted','Last count')}<th></th></tr></thead><tbody>
+  <button data-act="new">+ New item</button><button data-act="export" class="hide-m">Export CSV</button></div>
+  <p class="note hide-m">Enter the counted stock in the yellow field; Enter moves to the next one. If the stock is unchanged, enter it anyway — the item will be marked as counted today.</p>
+  ${rows.length?`<table class="stack ctab"><thead><tr>${th('name','Material')}${th('loc','Location')}${th('who','Counted by')}${th('prev','Previous stock','n')}${th('phys','Physical stock','n')}${th('unit','Unit')}${th('status','Status')}${th('counted','Last count')}<th></th></tr></thead><tbody>
   ${rows.map(i=>{const c=calc(i),d=i.id in draft,v=d?draft[i.id]:'';
-   return `<tr class="${d?'chg':''}" data-row="${i.id}"><td class="first"><div class="nmrow">${waitIcon(i)}${pname(i)}</div><div class="art">${esc(i.art)} · ${esc(i.supplier)}</div></td><td>${esc(i.loc)}</td><td class="nw" data-l="Counted by">${esc(i.who||'')}</td><td class="n">${i.stock==null?'—':fmt(i.stock)}</td>
-   <td class="n"><span class="dslot" data-diff>${diffHTML(i)}</span><input class="cnt" inputmode="decimal" data-id="${i.id}" value="${esc(v)}" placeholder="${i.stock==null?'':fmt(i.stock)}" aria-label="Physical stock ${esc(i.name)}"></td>
-   <td>${esc(i.unit)}</td><td data-st>${tag(c)}</td><td>${fdate(i.counted)}</td><td><button class="sm" data-edit="${i.id}">Edit</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No items for this filter.</div>'}`;
+   return `<tr class="${d?'chg':''}" data-row="${i.id}"><td class="first"><div class="nmrow">${waitIcon(i)}${pname(i)}</div><div class="art">${esc(i.art)} · ${esc(i.supplier)}<span class="mob">${i.loc?' · '+esc(i.loc):''}${i.who?' · '+esc(i.who):''}</span></div></td><td class="c-loc">${esc(i.loc)}</td><td class="nw c-who">${esc(i.who||'')}</td><td class="n c-prev">${i.stock==null?'—':fmt(i.stock)}<span class="mob"> ${esc(i.unit)}</span></td>
+   <td class="n c-phys"><span class="dslot" data-diff>${diffHTML(i)}</span><input class="cnt" inputmode="decimal" data-id="${i.id}" value="${esc(v)}" placeholder="${i.stock==null?'':fmt(i.stock)}" aria-label="Physical stock ${esc(i.name)}"></td>
+   <td class="c-unit">${esc(i.unit)}</td><td class="c-st" data-st>${tag(c)}</td><td class="c-date">${fdate(i.counted)}</td><td class="c-edit"><button class="sm" data-edit="${i.id}">Edit</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No items for this filter.</div>'}`;
 }
 function diffHTML(i){const d=i.id in draft,n=num(draft[i.id]);if(!d)return'';if(isNaN(n))return'<span class="diff dn">invalid</span>';if(i.stock==null||n==null)return'';const df=n-i.stock;return df?`<span class="diff ${df>0?'up':'dn'}">${df>0?'+':''}${fmt(df)}</span>`:'<span class="diff">±0</span>'}
 function live(id){const tr=document.querySelector(`tr[data-row="${id}"]`),i=S.items.find(x=>x.id===id);
@@ -604,8 +643,8 @@ function vSet(){const st=S.settings;
    <p class="small">The default option is highlighted for staff; the other one is always available.</p>
    <button data-act="testmsg">Send test message</button></section>
   <section class="sup" style="padding:16px"><h2>Data backup</h2><p class="small" style="margin-top:0">A copy of all items, stock levels, history and settings in one file.</p>
-   <div class="sendrow"><button data-act="backup">Download backup</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
-  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 08:24</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
+   <div class="sendrow"><button data-act="backup">Download backup</button><button data-act="export" class="show-m">Export CSV</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
+  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 10:05</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
   <section class="sup" style="padding:16px"><h2>Stock PIN</h2><button data-act="setpin">Change PIN</button><p class="small">The PIN prevents accidental stock changes — it is not full security.</p></section>
   </div><p class="small" style="margin-top:12px">Settings are saved automatically as soon as you change them.</p>`}
 
