@@ -152,6 +152,7 @@ td.nw{white-space:nowrap}
  .sup header{flex-wrap:wrap}
  .ctab .cnt{width:84px}.ctab .dslot{width:auto;min-width:36px}
 }
+.supw{display:flex;flex-direction:column;gap:6px}.supwr{display:grid;grid-template-columns:minmax(0,1fr) 56px 92px;gap:6px;align-items:center}.supwr span{overflow-wrap:anywhere;min-width:0}.supwr input{text-align:right}
 
 /* desktop app additions */
 body{font-family:"Segoe UI",Barlow,system-ui,sans-serif}
@@ -388,7 +389,7 @@ let ordFilt='open', sel=new Set();
 let q='', filt='all', sortBy='name', sortDir=1;
 
 function toast(t,ms=3800){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,ms)}
-function defaults(s){{const NL={zak:'bag',zakken:'bag',doos:'box',dozen:'box',stuks:'pcs',stuk:'pcs',rol:'roll',rollen:'roll',pak:'pack',pallets:'pallet'};(s.items||[]).forEach(i=>{const u=(i.unit||'').trim().toLowerCase();if(NL[u])i.unit=NL[u]});(s.requests||[]).forEach(r=>(r.lines||[]).forEach(l=>{const u=(l.unit||'').trim().toLowerCase();if(NL[u])l.unit=NL[u]}))}s.requests=s.requests||[];if(!(s.settings||{}).fix3){(s.items||[]).forEach(i=>{if(i.art==='1196735'&&(!i.link||i.link==='https://www.vikingdirect.nl/nl/'||i.link==='https://www.vikingdirect.nl/nl/viking-multifunctionele-doekjes-100-stuks-p-1196735'))i.link='https://www.vikingdirect.nl/nl/viking-multifunctionele-doekjes-100-stuks-p-1196735?queryID=7cb1c4e4cbeb3f9742557da2efa0d97a'});s.settings=s.settings||{};s.settings.fix3=true}if(!(s.settings||{}).fix1){(s.items||[]).forEach(i=>{if(i.id==='i12'&&i.unit==='box'&&i.pack===40)i.pack=null});s.settings=s.settings||{};s.settings.fix1=true}(s.items||[]).forEach(i=>{delete i.usage;delete i.lead});if(s.settings){delete s.settings.safety;delete s.settings.cycle}s.settings=Object.assign({recipient:'',deputy:'',deputyOn:false,channel:'teams',pinHash:''},s.settings||{});s.history=s.history||[];return s}
+function defaults(s){{const NL={zak:'bag',zakken:'bag',doos:'box',dozen:'box',stuks:'pcs',stuk:'pcs',rol:'roll',rollen:'roll',pak:'pack',pallets:'pallet'};(s.items||[]).forEach(i=>{const u=(i.unit||'').trim().toLowerCase();if(NL[u])i.unit=NL[u]});(s.requests||[]).forEach(r=>(r.lines||[]).forEach(l=>{const u=(l.unit||'').trim().toLowerCase();if(NL[u])l.unit=NL[u]}))}s.requests=s.requests||[];if(!(s.settings||{}).fix3){(s.items||[]).forEach(i=>{if(i.art==='1196735'&&(!i.link||i.link==='https://www.vikingdirect.nl/nl/'||i.link==='https://www.vikingdirect.nl/nl/viking-multifunctionele-doekjes-100-stuks-p-1196735'))i.link='https://www.vikingdirect.nl/nl/viking-multifunctionele-doekjes-100-stuks-p-1196735?queryID=7cb1c4e4cbeb3f9742557da2efa0d97a'});s.settings=s.settings||{};s.settings.fix3=true}if(!(s.settings||{}).fix1){(s.items||[]).forEach(i=>{if(i.id==='i12'&&i.unit==='box'&&i.pack===40)i.pack=null});s.settings=s.settings||{};s.settings.fix1=true}(s.items||[]).forEach(i=>{delete i.usage;delete i.lead});if(s.settings){delete s.settings.safety;delete s.settings.cycle}s.settings=Object.assign({recipient:'',deputy:'',deputyOn:false,channel:'teams',pinHash:''},s.settings||{});s.history=s.history||[];if(!s.settings.supWait)s.settings.supWait={Viking:{n:1,u:'w'}};return s}
 
 async function load(quiet){
   try{const r=await fetch('/api/data',{cache:'no-store'});const j=await r.json();
@@ -420,7 +421,9 @@ function calc(it,s=stockOf(it)){
   if(s<=0)return{k:'out',t:'Out of stock'};
   return{k:'ok',t:'In stock'};
 }
-const waitText=i=>i.wait&&i.wait.n>0?i.wait.n+' '+(i.wait.u==='w'?(i.wait.n==1?'week':'weeks'):(i.wait.n==1?'day':'days')):'';
+const wfmt=w=>w&&w.n>0?w.n+' '+(w.u==='w'?(w.n==1?'week':'weeks'):(w.n==1?'day':'days')):'';
+const supWait=i=>{const m=(S&&S.settings.supWait)||{};const k=Object.keys(m).find(x=>x.toLowerCase()===(i.supplier||'').trim().toLowerCase());return k?m[k]:null};
+const waitText=i=>i.wait&&i.wait.n>0?wfmt(i.wait):wfmt(supWait(i));
 const waitIcon=i=>{const w=waitText(i);return w?`<span class="wait" tabindex="0" role="img" aria-label="Waiting time ${w}" data-tip="Waiting time for this item: ${w}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>`:''};
 /* ---------- item photos (web app only) ---------- */
 const PHOTOS=!!window.__omPhotos, photoCache=new Map();
@@ -634,6 +637,8 @@ function vHist(){
 }
 function vSet(){const st=S.settings;
   return `<div class="grid" style="max-width:900px">
+  <section class="sup" style="padding:16px"><h2>Supplier waiting times</h2><p class="small" style="margin-top:0">Delivery time after ordering, for every item of that supplier (an item's own waiting time in Edit takes priority). Leave empty for normal delivery.</p>
+   <div class="supw">${[...new Set(S.items.map(i=>(i.supplier||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(sp=>{const w=(S.settings.supWait||{})[sp]||{};return`<div class="supwr"><span>${esc(sp)}</span><input class="sw-n" data-sup="${esc(sp)}" inputmode="numeric" placeholder="—" value="${w.n||''}" aria-label="Waiting time ${esc(sp)}"><select class="sw-u" data-sup="${esc(sp)}" aria-label="Unit ${esc(sp)}"><option value="d" ${w.u==='w'?'':'selected'}>days</option><option value="w" ${w.u==='w'?'selected':''}>weeks</option></select></div>`}).join('')}</div></section>
   <section class="sup" style="padding:16px"><h2>Who receives requests</h2>
    <div class="field"><label for="s-rec">Email of the order contact (also their Teams login)</label><input id="s-rec" type="email" value="${esc(st.recipient)}" placeholder="firstname.lastname@company.nl"></div>
    <div class="field" style="margin-top:12px"><label for="s-dep">Deputy email</label><input id="s-dep" type="email" value="${esc(st.deputy)}"></div>
@@ -644,7 +649,7 @@ function vSet(){const st=S.settings;
    <button data-act="testmsg">Send test message</button></section>
   <section class="sup" style="padding:16px"><h2>Data backup</h2><p class="small" style="margin-top:0">A copy of all items, stock levels, history and settings in one file.</p>
    <div class="sendrow"><button data-act="backup">Download backup</button><button data-act="export" class="show-m">Export CSV</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
-  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 10:05</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
+  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 10:53</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
   <section class="sup" style="padding:16px"><h2>Stock PIN</h2><button data-act="setpin">Change PIN</button><p class="small">The PIN prevents accidental stock changes — it is not full security.</p></section>
   </div><p class="small" style="margin-top:12px">Settings are saved automatically as soon as you change them.</p>`}
 
@@ -814,6 +819,9 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.classList.contains('cnt')){const id=t.dataset.id;if(t.value.trim()==='')delete draft[id];else draft[id]=t.value;lsSet('draft',draft);live(id)}
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.classList.contains('sw-n')||t.classList.contains('sw-u')){const sp=t.dataset.sup,row=t.closest('.supwr'),v=row.querySelector('.sw-n').value.trim(),u=row.querySelector('.sw-u').value;
+    if(v&&!/^\d{1,3}$/.test(v)){toast('Waiting time: enter a whole number');return}
+    mutate(s=>{s.settings.supWait=s.settings.supWait||{};if(v&&+v>0)s.settings.supWait[sp]={n:+v,u};else delete s.settings.supWait[sp]},'Saved');return}
   if(t.id==='restore-file'){const f=t.files&&t.files[0];t.value='';if(!f)return;f.text().then(txt=>{let b;try{b=JSON.parse(txt)}catch(e){toast('This is not a valid backup file');return}if(!b||!Array.isArray(b.items)||!b.items.length||!b.items.every(i=>i&&i.id&&i.name)){toast('This file does not contain app data');return}restoreDlg(b,f.name)});return}
   if(['s-rec','s-dep','s-depon'].includes(t.id)||t.name==='ch'){saveSettings();return}
   if(t.dataset.sel){t.checked?sel.add(t.dataset.sel):sel.delete(t.dataset.sel);render();return}
