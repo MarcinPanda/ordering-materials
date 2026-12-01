@@ -51,7 +51,7 @@ a{color:var(--blu)}
 .tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
 .tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;color:#c9ced6;flex:none}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-main{padding:20px max(4vw,16px) 120px;max-width:1300px;margin:0 auto}
+main{padding:20px max(3vw,16px) 120px;max-width:1600px;margin:0 auto}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input[type=search]{flex:1 1 220px}
 .note{font-size:14px;color:var(--mut)}
@@ -605,7 +605,7 @@ function vSet(){const st=S.settings;
    <button data-act="testmsg">Send test message</button></section>
   <section class="sup" style="padding:16px"><h2>Data backup</h2><p class="small" style="margin-top:0">A copy of all items, stock levels, history and settings in one file.</p>
    <div class="sendrow"><button data-act="backup">Download backup</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
-  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 08:22</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
+  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 08:24</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
   <section class="sup" style="padding:16px"><h2>Stock PIN</h2><button data-act="setpin">Change PIN</button><p class="small">The PIN prevents accidental stock changes — it is not full security.</p></section>
   </div><p class="small" style="margin-top:12px">Settings are saved automatically as soon as you change them.</p>`}
 
