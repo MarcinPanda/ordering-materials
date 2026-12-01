@@ -112,6 +112,7 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink)}
 .inbox{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;margin-bottom:12px}.ibx{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ibx.new{border-color:var(--y);background:color-mix(in srgb,var(--y) 9%,transparent)}.ibh{display:flex;justify-content:space-between;gap:10px}
 #banner[hidden]{display:none}#banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:65;display:flex;gap:12px;align-items:center;max-width:min(620px,calc(100vw - 24px));padding:12px 14px;border-radius:12px;background:var(--card,#1c1f26);border:2px solid var(--y);box-shadow:0 10px 30px rgba(0,0,0,.45)}#banner>div{flex:1;min-width:0}#banner>div>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .field.phfield{grid-column:1/-1}
+td.nw{white-space:nowrap}
 
 /* desktop app additions */
 body{font-family:"Segoe UI",Barlow,system-ui,sans-serif}
@@ -559,21 +560,21 @@ function setLines(keys,fn,msg){const ks=new Set(keys);return mutate(s=>{for(cons
 /* ---------- stock mode ---------- */
 function vCount(){
   const ql=q.toLowerCase();
-  let rows=S.items.filter(i=>!ql||(i.name+' '+i.art+' '+i.loc+' '+i.supplier).toLowerCase().includes(ql));
+  let rows=S.items.filter(i=>!ql||(i.name+' '+i.art+' '+i.loc+' '+i.supplier+' '+(i.who||'')).toLowerCase().includes(ql));
   rows=rows.filter(i=>{const c=calc(i);return filt==='all'||(filt==='todo'&&c.k==='count')||(filt==='ok'&&c.k==='ok')||(filt==='order'&&c.k==='out')||(filt==='edited'&&i.id in draft)});
   const NUMLAST=v=>v==null||isNaN(v)?Infinity:v, ST_ORD={out:0,count:1,ok:2};
-  const key={name:i=>i.name.toLowerCase(),loc:i=>(i.loc||'~').toLowerCase(),sup:i=>(i.supplier+i.name).toLowerCase(),
+  const key={name:i=>i.name.toLowerCase(),loc:i=>(i.loc||'~').toLowerCase(),who:i=>(i.who||'~').toLowerCase(),sup:i=>(i.supplier+i.name).toLowerCase(),
     prev:i=>NUMLAST(i.stock),phys:i=>NUMLAST(stockOf(i)),unit:i=>(i.unit||'~').toLowerCase(),status:i=>ST_ORD[calc(i).k],counted:i=>i.counted||'~'}[sortBy]||(i=>i.name.toLowerCase());
   const miss=v=>v===Infinity||v==='~';   /* empty values always at the end */
   rows.sort((a,b)=>{const x=key(a),y=key(b);if(miss(x)!==miss(y))return miss(x)?1:-1;if(x===y)return a.name.localeCompare(b.name);return (x<y?-1:1)*sortDir});
   const th=(k,t,cls='')=>`<th class="sortable ${cls}" data-sort="${k}" title="Sort">${t}${sortBy===k?(sortDir>0?' ▲':' ▼'):''}</th>`;
-  return `<div class="bar"><input type="search" id="q" placeholder="Search: name, number, location, supplier" value="${esc(q)}" aria-label="Search">
+  return `<div class="bar"><input type="search" id="q" placeholder="Search: name, number, location, supplier, counted by" value="${esc(q)}" aria-label="Search">
   <select id="filt" aria-label="Filter">${[['all','All statuses'],['todo','To count'],['ok','In stock'],['order','Out of stock'],['edited','Entered now']].map(([k,t])=>`<option value="${k}" ${filt===k?'selected':''}>${t}</option>`).join('')}</select>
   <button data-act="new">+ New item</button><button data-act="export">Export CSV</button></div>
   <p class="note">Enter the counted stock in the yellow field; Enter moves to the next one. If the stock is unchanged, enter it anyway — the item will be marked as counted today.</p>
-  ${rows.length?`<table class="stack"><thead><tr>${th('name','Material')}${th('loc','Location')}${th('prev','Previous stock','n')}${th('phys','Physical stock','n')}${th('unit','Unit')}${th('status','Status')}${th('counted','Last count')}<th></th></tr></thead><tbody>
+  ${rows.length?`<table class="stack"><thead><tr>${th('name','Material')}${th('loc','Location')}${th('who','Counted by')}${th('prev','Previous stock','n')}${th('phys','Physical stock','n')}${th('unit','Unit')}${th('status','Status')}${th('counted','Last count')}<th></th></tr></thead><tbody>
   ${rows.map(i=>{const c=calc(i),d=i.id in draft,v=d?draft[i.id]:'';
-   return `<tr class="${d?'chg':''}" data-row="${i.id}"><td class="first"><div class="nmrow">${waitIcon(i)}${pname(i)}</div><div class="art">${esc(i.art)} · ${esc(i.supplier)}</div></td><td>${esc(i.loc)}</td><td class="n">${i.stock==null?'—':fmt(i.stock)}</td>
+   return `<tr class="${d?'chg':''}" data-row="${i.id}"><td class="first"><div class="nmrow">${waitIcon(i)}${pname(i)}</div><div class="art">${esc(i.art)} · ${esc(i.supplier)}</div></td><td>${esc(i.loc)}</td><td class="nw" data-l="Counted by">${esc(i.who||'')}</td><td class="n">${i.stock==null?'—':fmt(i.stock)}</td>
    <td class="n"><span class="dslot" data-diff>${diffHTML(i)}</span><input class="cnt" inputmode="decimal" data-id="${i.id}" value="${esc(v)}" placeholder="${i.stock==null?'':fmt(i.stock)}" aria-label="Physical stock ${esc(i.name)}"></td>
    <td>${esc(i.unit)}</td><td data-st>${tag(c)}</td><td>${fdate(i.counted)}</td><td><button class="sm" data-edit="${i.id}">Edit</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No items for this filter.</div>'}`;
 }
@@ -604,20 +605,20 @@ function vSet(){const st=S.settings;
    <button data-act="testmsg">Send test message</button></section>
   <section class="sup" style="padding:16px"><h2>Data backup</h2><p class="small" style="margin-top:0">A copy of all items, stock levels, history and settings in one file.</p>
    <div class="sendrow"><button data-act="backup">Download backup</button><label class="btnlike" for="restore-file">Restore from backup…</label></div><input type="file" id="restore-file" accept=".json,application/json" hidden></section>
-  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 30 Nov 2026, 22:08</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
+  ${window.__WEB__?`<section class="sup" style="padding:16px"><h2>Notifications</h2><div id="pushbox"><p class="small">Checking…</p></div></section><section class="sup" style="padding:16px"><h2>This device</h2><p class="small" style="margin-top:0">App version: 01 Dec 2026, 08:22</p><p class="small" style="margin-top:0">Signed in to the shared database with the access code.</p><button data-act="signout">Sign out of this device</button></section>`:''}
   <section class="sup" style="padding:16px"><h2>Stock PIN</h2><button data-act="setpin">Change PIN</button><p class="small">The PIN prevents accidental stock changes — it is not full security.</p></section>
   </div><p class="small" style="margin-top:12px">Settings are saved automatically as soon as you change them.</p>`}
 
 /* ---------- dialogs ---------- */
-const F=[['name','Material'],['art','Article number'],['stock','Physical stock',1],['unit','Unit'],['supplier','Supplier'],['link','Product page link (opens when you click the item name)'],['loc','Location']];
+const F=[['name','Material'],['art','Article number'],['stock','Physical stock',1],['unit','Unit'],['supplier','Supplier'],['link','Product page link (opens when you click the item name)'],['loc','Location'],['who','Counted by (who counts this item)']];
 function openEdit(id){
   const it=id?S.items.find(x=>x.id===id):{};
   const units=[...new Set(['pcs','box','pallet','roll','pack','bag',...S.items.map(i=>(i.unit||'').trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'en'));
   const unitField=v=>`<select id="f-unit"><option value="" ${v?'':'selected'}>— choose —</option>${units.map(u=>`<option ${u===v?'selected':''}>${esc(u)}</option>`).join('')}<option value="__other">Other…</option></select><input id="f-unit-other" placeholder="Type a new unit" style="margin-top:8px" hidden>`;
-  $('#dlg').innerHTML=`<form class="card wide" id="ef"><h2>${id?'Edit item':'New item'}</h2><div class="grid">${F.map(([k,t,n])=>`<div class="field"><label for="f-${k}">${t}</label>${k==='unit'?unitField(it.unit||''):`<input id="f-${k}" ${n?'inputmode="decimal"':''} value="${esc(n?fmt(it[k]):it[k])}" ${k==='name'?'required':''}>`}</div>`).join('')}
-  <div class="field"><label for="f-oq">Usual order quantity (optional — filled in automatically in Orders)</label><div style="display:flex;gap:8px;align-items:center"><input id="f-oq" inputmode="decimal" style="flex:1" placeholder="e.g. 10" value="${it.ordQty!=null?esc(fmt(it.ordQty)):''}"><span class="art" id="f-oq-u">${esc(it.unit||'')}</span></div></div>
-  ${PHOTOS?`<div class="field"><label>Photo (optional — shown when you point at the item name)</label><div class="photorow"><div id="f-ph" class="phbox">${it.photo?'<span class="art">Loading…</span>':'<span class="art">No photo</span>'}</div><div class="phacts"><button type="button" data-act="phpick">${it.photo?'Replace photo':'Add photo'}</button><input id="f-phfile" type="file" accept="image/*" hidden><button type="button" data-act="phdel" ${it.photo?'':'hidden'}>Remove photo</button></div></div></div>`:''}
-  <div class="field"><label for="f-wn">Waiting time after ordering (optional — only for slow items)</label><div style="display:flex;gap:8px"><input id="f-wn" inputmode="numeric" style="flex:1" placeholder="e.g. 3" value="${it.wait&&it.wait.n?it.wait.n:''}"><select id="f-wu" style="width:auto;flex:1"><option value="d" ${it.wait&&it.wait.u==='w'?'':'selected'}>days</option><option value="w" ${it.wait&&it.wait.u==='w'?'selected':''}>weeks</option></select></div></div></div>
+  $('#dlg').innerHTML=`<form class="card wide" id="ef"><h2>${id?'Edit item':'New item'}</h2><div class="grid">${F.map(([k,t,n])=>`<div class="field"><label for="f-${k}">${t}</label>${k==='unit'?unitField(it.unit||''):`<input id="f-${k}" ${k==='who'?'list="wholist" autocomplete="off"':''} ${n?'inputmode="decimal"':''} value="${esc(n?fmt(it[k]):it[k])}" ${k==='name'?'required':''}>`}</div>`).join('')}
+  <datalist id="wholist">${[...new Set(S.items.map(x=>(x.who||'').trim()).filter(Boolean))].sort().map(w=>`<option value="${esc(w)}">`).join('')}</datalist><div class="field"><label for="f-oq">Usual order quantity (optional — filled in automatically in Orders)</label><div style="display:flex;gap:8px;align-items:center"><input id="f-oq" inputmode="decimal" style="flex:1" placeholder="e.g. 10" value="${it.ordQty!=null?esc(fmt(it.ordQty)):''}"><span class="art" id="f-oq-u">${esc(it.unit||'')}</span></div></div>
+  <div class="field"><label for="f-wn">Waiting time after ordering (optional — only for slow items)</label><div style="display:flex;gap:8px"><input id="f-wn" inputmode="numeric" style="flex:1" placeholder="e.g. 3" value="${it.wait&&it.wait.n?it.wait.n:''}"><select id="f-wu" style="width:auto;flex:1"><option value="d" ${it.wait&&it.wait.u==='w'?'':'selected'}>days</option><option value="w" ${it.wait&&it.wait.u==='w'?'selected':''}>weeks</option></select></div></div>
+  ${PHOTOS?`<div class="field"><label>Photo (optional — shown when you point at the item name)</label><div class="photorow"><div id="f-ph" class="phbox">${it.photo?'<span class="art">Loading…</span>':'<span class="art">No photo</span>'}</div><div class="phacts"><button type="button" data-act="phpick">${it.photo?'Replace photo':'Add photo'}</button><input id="f-phfile" type="file" accept="image/*" hidden><button type="button" data-act="phdel" ${it.photo?'':'hidden'}>Remove photo</button></div></div></div>`:''}</div>
   <div class="acts">${id?`<button type="button" class="del ghost" data-act="del" data-id="${id}">Delete item</button>`:''}<button type="button" data-act="close">Cancel</button><button class="pri" type="submit">Save</button></div></form>`;
   $('#dlg').hidden=false;$('#f-name').focus();
   pendingPhoto=undefined;
@@ -671,9 +672,9 @@ function commit(){
     s.history=[...(s.history||[]),{at,lines}].slice(-200)},'Stock count saved: '+Object.keys(d).length+(Object.keys(d).length===1?' item':' items')).then(ok=>{if(ok){draft={};lsSet('draft',null);render()}});
 }
 function csv(){
-  const h=['Material','Article number','Physical stock','Unit','Status','Supplier','Link','Location','Last count'];
+  const h=['Material','Article number','Physical stock','Unit','Status','Supplier','Link','Location','Counted by','Last count'];
   const c=v=>{const s=v==null?'':typeof v==='number'?String(v).replace('.',','):String(v);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  return '﻿'+[h,...S.items.map(i=>{const k=calc(i,i.stock);return[i.name,i.art,i.stock,i.unit,k.t,i.supplier,i.link,i.loc,i.counted||'']})].map(r=>r.map(c).join(';')).join('\r\n');
+  return '﻿'+[h,...S.items.map(i=>{const k=calc(i,i.stock);return[i.name,i.art,i.stock,i.unit,k.t,i.supplier,i.link,i.loc,i.who||'',i.counted||'']})].map(r=>r.map(c).join(';')).join('\r\n');
 }
 async function saveFile(name,text,type){
   if(window.__saveFile){try{await window.__saveFile(name,text);return true}catch(e){toast('Download not available here');return false}}
